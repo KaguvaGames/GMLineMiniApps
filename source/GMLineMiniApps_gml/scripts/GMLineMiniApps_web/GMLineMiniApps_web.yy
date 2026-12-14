@@ -1,0 +1,10 @@
+{
+  "$GMScript":"v1",
+  "%Name":"GMLineMiniApps_web",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"GMLineMiniApps_web",
+  "parent":{"name":"GMLineMiniApps","path":"folders/GMLineMiniApps.yy",},
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

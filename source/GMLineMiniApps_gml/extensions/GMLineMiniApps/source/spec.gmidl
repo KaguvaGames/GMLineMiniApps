@@ -1,0 +1,252 @@
+[gml_api]
+module GMLineMiniApps;
+
+// GMLineMiniApps: LINE MINI App / LIFF for GameMaker HTML5 games.
+//   HTML5 only: GMLineMiniApps.js wraps LINE's LIFF SDK (loaded from LINE's CDN, pinned to 2.32.1 by the extension
+//   option sdkUrl). Other targets are not supported (not tested): guard calls with os_browser != browser_not_a_browser.
+//
+// Order of calls:
+//   1. liff_init(liff_id, callback)  ("" = the extension option liffId). Every other LIFF call needs it to finish.
+//   2. liff_is_in_client / liff_is_logged_in / liff_login ...
+//   3. profile, friendship, sharing, messages, scanning, links, permissions, in-app purchase.
+//
+// Async functions take a callback(result) and call it exactly once, the frame after LIFF answers. `result` is a
+// struct with at least:
+//   success       : bool
+//   error_code    : string  "" on success; LIFF's LiffError code ("FORBIDDEN", "INVALID_ARGUMENT", "403"...) or the
+//                            extension's own ("NOT_INITIALIZED", "BUSY", "NOT_LOGGED_IN", "UNSUPPORTED", "EXCEPTION")
+//   error_message : string
+// plus the fields named at each function. They also return a LiffResult at once: when it is not Ok the callback still
+// runs once, with success = false and the same reason.
+//
+// Messages (liff_send_messages, liff_share_target_picker) are LINE Messaging API message objects as JSON text, e.g.
+//   json_stringify([{ type: "text", text: "I scored 1200!" }]). The helpers liff_message_* build them.
+//
+// Tokens: liff_get_access_token / liff_get_id_token are for YOUR SERVER to verify with LINE (see the README). Never
+// trust a user id or profile that the game sends to a server by itself.
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------------------------------------------------
+
+[global, bind = typed_gml]
+enum LiffResult : int32
+{
+    Ok = 0,
+    NotInitialized = -1,     // liff_init has not finished successfully
+    AlreadyInitialized = -2, // a second liff_init
+    InvalidArgument = -3,    // an empty or malformed argument (bad JSON, empty URL...)
+    Unsupported = -4,        // not a browser, the SDK could not load, or LIFF says the API is not available here
+    Busy = -5,               // the same request is still running (liff_init, a picker, a scan, a payment)
+    NotLoggedIn = -6,        // the call needs a logged-in user (liff_login first, outside the LINE app)
+    InternalError = -7       // LIFF threw; liff_last_error() has the reason
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Setup and state
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Loads the LIFF SDK (if not loaded yet) and runs liff.init. liff_id "" uses the extension option liffId.
+// callback(result): result also has is_in_client : bool, is_logged_in : bool, os : string, mock : bool.
+// In mock mode (extension option mockMode, or the page URL parameter liff_mock=1 when mockMode allows it) LINE's
+// @line/liff-mock plugin answers every call; no LINE account or network login is needed.
+[global, bind = typed_gml]
+function liff_init(liff_id : string, callback : func) : int32;
+
+// true once liff_init succeeded
+[global, bind = typed_gml]
+function liff_is_initialized() : bool;
+
+// true when this is a browser build and the LIFF SDK has loaded (liff_init can then work)
+[global, bind = typed_gml]
+function liff_is_available() : bool;
+
+// true when the LIFF mock plugin answers the calls (see liff_init)
+[global, bind = typed_gml]
+function liff_is_mock() : bool;
+
+// The reason of the last call that did not return Ok (or "")
+[global, bind = typed_gml]
+function liff_last_error() : string;
+
+// This extension's version ("1.0.0")
+[global, bind = typed_gml]
+function liff_get_extension_version() : string;
+
+// The LIFF SDK's version (liff.getVersion), "" before it loads
+[global, bind = typed_gml]
+function liff_get_sdk_version() : string;
+
+// "ios", "android" or "web" (liff.getOS), "" before the SDK loads
+[global, bind = typed_gml]
+function liff_get_os() : string;
+
+// The LINE app's language (liff.getAppLanguage; in an external browser the browser's), e.g. "ja"
+[global, bind = typed_gml]
+function liff_get_app_language() : string;
+
+// The LINE app's version, "" in an external browser
+[global, bind = typed_gml]
+function liff_get_line_version() : string;
+
+// true in the LIFF browser (opened inside the LINE app); false in an external browser
+[global, bind = typed_gml]
+function liff_is_in_client() : bool;
+
+// true when the user is logged in (always after init inside the LINE app)
+[global, bind = typed_gml]
+function liff_is_logged_in() : bool;
+
+// liff.isApiAvailable(name): "shareTargetPicker", "scanCodeV2", "createShortcutOnHomeScreen", "iap",
+// "multipleLiffTransition", "skipChannelVerificationScreen"
+[global, bind = typed_gml]
+function liff_is_api_available(api_name : string) : bool;
+
+// The LIFF context (liff.getContext) as JSON text: type ("utou", "group", "room", "external", "none"), viewType
+// ("compact", "tall", "full"), liffId, endpointUrl, scope, availability, miniAppId... "" before init.
+[global, bind = typed_gml]
+function liff_get_context_json() : string;
+
+// Shortcuts into the context: liff_get_context_type() -> "utou", "group", "room", "external", "none" ("" before init)
+[global, bind = typed_gml]
+function liff_get_context_type() : string;
+
+// "compact", "tall", "full" ("" in an external browser or before init)
+[global, bind = typed_gml]
+function liff_get_view_type() : string;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Login and tokens
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Starts LINE Login (the page navigates away and comes back logged in). Never needed inside the LINE app.
+// redirect_uri "" returns to the current page; otherwise it must start with the LIFF app's endpoint URL.
+[global, bind = typed_gml]
+function liff_login(redirect_uri : string) : int32;
+
+// Logs out (external browsers; inside the LINE app the user stays logged in)
+[global, bind = typed_gml]
+function liff_logout() : int32;
+
+// The access token (valid 12 h) for your server to verify (GET https://api.line.me/oauth2/v2.1/verify). "" if none.
+[global, bind = typed_gml]
+function liff_get_access_token() : string;
+
+// The raw ID token (JWT, 1 h, needs the openid scope) for your server to verify
+// (POST https://api.line.me/oauth2/v2.1/verify). "" if none.
+[global, bind = typed_gml]
+function liff_get_id_token() : string;
+
+// The ID token's payload as JSON text (sub, name, picture, email...). For display only: never as proof on a server.
+[global, bind = typed_gml]
+function liff_get_decoded_id_token_json() : string;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// User
+// ---------------------------------------------------------------------------------------------------------------------
+
+// liff.getProfile (profile scope). result: user_id, display_name, picture_url, status_message (strings, "" if none)
+[global, bind = typed_gml]
+function liff_get_profile(callback : func) : int32;
+
+// liff.getFriendship: is the user a friend of the channel's LINE Official Account? result: friend_flag : bool
+[global, bind = typed_gml]
+function liff_get_friendship(callback : func) : int32;
+
+// liff.requestFriendship (LIFF browser, Full size): asks the user to add the Official Account. template_id "" or one
+// of "gameInfoTips", "gameNotification", "bonusItem", "eventReward". The result has no data: call
+// liff_get_friendship afterwards.
+[global, bind = typed_gml]
+function liff_request_friendship(template_id : string, callback : func) : int32;
+
+// liff.permission.query(permission), e.g. "profile", "chat_message.write". result: state ("granted", "prompt",
+// "unavailable")
+[global, bind = typed_gml]
+function liff_permission_query(permission : string, callback : func) : int32;
+
+// liff.permission.getGrantedAll. result: scopes (array of strings)
+[global, bind = typed_gml]
+function liff_permission_get_granted_all(callback : func) : int32;
+
+// liff.permission.requestAll (LINE MINI App with channel consent simplification): shows the consent screen for every
+// scope not granted yet.
+[global, bind = typed_gml]
+function liff_permission_request_all(callback : func) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Sharing and messages
+// ---------------------------------------------------------------------------------------------------------------------
+
+// liff.shareTargetPicker: the user picks friends / groups and the messages (1 to 5, JSON array text) are sent from
+// them. result: sent : bool (false when the user closed the picker; success is still true).
+[global, bind = typed_gml]
+function liff_share_target_picker(messages_json : string, is_multiple : bool, callback : func) : int32;
+
+// liff.sendMessages: sends 1 to 5 messages (JSON array text) to the chat the LIFF app was opened from (LIFF browser,
+// opened from a chat, chat_message.write scope).
+[global, bind = typed_gml]
+function liff_send_messages(messages_json : string, callback : func) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// QR codes, windows, links, home screen, language
+// ---------------------------------------------------------------------------------------------------------------------
+
+// liff.scanCodeV2: opens the QR reader. result: value (string, "" when nothing was read)
+[global, bind = typed_gml]
+function liff_scan_code(callback : func) : int32;
+
+// liff.openWindow: url must be absolute. external = true opens the system browser.
+[global, bind = typed_gml]
+function liff_open_window(url : string, external : bool) : int32;
+
+// liff.closeWindow: closes the LIFF app (not guaranteed in an external browser)
+[global, bind = typed_gml]
+function liff_close_window() : int32;
+
+// liff.permanentLink.createUrlBy: the https://liff.line.me/... link that opens url (under the endpoint URL) in LINE.
+// url "" uses the current page. result: url
+[global, bind = typed_gml]
+function liff_permanent_link_create(url : string, callback : func) : int32;
+
+// liff.createShortcutOnHomeScreen (verified LINE MINI Apps, call it right after a tap or click). url "" uses the
+// permanent link of the current page. The result only says the screen was shown.
+[global, bind = typed_gml]
+function liff_create_shortcut_on_home_screen(url : string, callback : func) : int32;
+
+// liff.i18n.setLang: the language of LIFF's own screens, e.g. "ja", "en", "zh-TW", "th"
+[global, bind = typed_gml]
+function liff_set_language(language : string, callback : func) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// In-app purchase (verified LINE MINI Apps in Japan only; see the README)
+// ---------------------------------------------------------------------------------------------------------------------
+
+// liff.iap.requestConsentAgreement: once per user (and after LINE changes the terms), before payments
+[global, bind = typed_gml]
+function liff_iap_request_consent_agreement(callback : func) : int32;
+
+// liff.iap.getPlatformProducts: product_ids_json is a JSON array of product ids. result: products, a struct
+// { <product id>: { currency, price, productName } }
+[global, bind = typed_gml]
+function liff_iap_get_platform_products(product_ids_json : string, callback : func) : int32;
+
+// liff.iap.createPayment: order_id comes from YOUR SERVER (it reserves the purchase with LINE). Grant the item only
+// from LINE's purchase-complete webhook on your server, never from this callback. A cancel is success = false with
+// error_code "CANCELED".
+[global, bind = typed_gml]
+function liff_iap_create_payment(product_id : string, order_id : string, callback : func) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Mock mode (tests without LINE)
+// ---------------------------------------------------------------------------------------------------------------------
+
+// In mock mode, sets the answers of the mock (liff.$mock.set): JSON object text merged into the current data, e.g.
+// json_stringify({ isLoggedIn: true, getProfile: { userId: "U1", displayName: "Cony" } }). Unsupported when not mocked.
+// The extra key "$errors" makes LIFF calls fail: { "$errors": { "shareTargetPicker": { code: "FORBIDDEN", message: "..." } } }
+// (a LIFF API name as in liff.<name>, e.g. "iap.createPayment"; null removes it).
+[global, bind = typed_gml]
+function liff_mock_set(data_json : string) : int32;
+
+// In mock mode, restores the mock's default answers (liff.$mock.clear)
+[global, bind = typed_gml]
+function liff_mock_clear() : int32;
