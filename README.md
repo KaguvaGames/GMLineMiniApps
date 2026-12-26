@@ -10,6 +10,19 @@ through extgen's ExtensionCore.
   works on a desktop browser with no LINE account.
 - What LINE MINI Apps require (regions, accounts, review, ads, payments): [docs/RESEARCH.md](docs/RESEARCH.md).
 
+## When to use it
+
+**A good choice for:**
+
+- Web games opened inside the LINE app, with login, profile, friend invitations and shared score cards.
+- Trying every feature on a desktop browser first, with LINE's own test mode and no LINE account.
+
+**Better with something else:**
+
+- Players outside Japan, Taiwan and Thailand: LINE Mini Apps exist only there, so a normal web export reaches more people.
+- Selling items as a small team: LINE allows purchases only in verified Mini Apps of companies in Japan.
+- Anyone who needs a proven path: nothing after the login was tried yet, and never inside the real LINE app.
+
 ## Status (2026-12-09)
 
 | What | State |
