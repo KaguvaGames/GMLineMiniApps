@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the demo's HTML5 zip with Igor (from a copy of the project, with GameNetworkingSockets/tools/html5_check),
+# Builds the demo's HTML5 zip with Igor (from a copy of the project, with build_html5.ps1),
 # serves it and runs the autotest in headless Edge against the LIFF mock: index.html?liff_mock=1&autotest=1
 #   bash tools/web/build_and_test.sh <work folder> [port]        (env CDP_PORT: Edge's debugging port, default 9347)
 # Result: <work>/run/console.txt (LIFFTEST lines) and <work>/run/autotest.png. Exit 0 only with "fail=0".
@@ -8,7 +8,7 @@ set -u
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 W="${1:?work folder}"; PORT="${2:-18947}"
 mkdir -p "$W"
-powershell -ExecutionPolicy Bypass -File "D:/Github/GameNetworkingSockets/tools/html5_check/build_html5.ps1" \
+powershell -ExecutionPolicy Bypass -File "$(cygpath -w "$REPO/tools/web/build_html5.ps1")" \
   -Project "$(cygpath -w "$REPO/source/GMLineMiniApps_gml/GMLineMiniApps.yyp")" -Out "$(cygpath -w "$W")" || exit 1
 rm -rf "$W/site" && mkdir -p "$W/site" && (cd "$W/site" && unzip -q ../out/game.zip) || { grep -iE "error" "$W/build.log" | head -30; exit 1; }
 if ! curl -s -o /dev/null "http://127.0.0.1:$PORT/index.html"; then

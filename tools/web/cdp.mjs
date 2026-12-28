@@ -1,5 +1,5 @@
 // Headless Edge driver for HTML5 exports (README.md here; KNOWN_ISSUES: HTML5 / Opera GX):
-//   node tools/html5_check/cdp.mjs <url> <outdir> <steps.json>        (EDGE_LANG=es-MX: the browser's language)
+//   node tools/web/cdp.mjs <url> <outdir> <steps.json>        (EDGE_LANG=es-MX: the browser's language)
 //   CDP_PORT=9341: another DevTools port (two browsers at once, e.g. two P2P peers; other sessions use 9333 too)
 //   EDGE_ARGS="--flag --flag2": more Edge command-line flags
 // Writes <outdir>/console.txt (console, exceptions, eval results), the screenshots and the profiles.
